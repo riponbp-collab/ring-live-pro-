@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#090910" />
+    <link rel="icon" href="data:," />
+    <title>Ring Light Pro — Live Audio Room</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+    <style>
+      :root {
+        --bg: #090910;
+        --card: #12121d;
+        --card-2: #0b0b13;
+        --line: rgba(255, 255, 255, 0.09);
+        --text: #f1f5f9;
+        --muted: #9aa7ba;
+        --cyan: #22d3ee;
+        --cyan-dark: #06202a;
+        --rose: #f43f5e;
+        --green: #34d399;
+        --amber: #fbbf24;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: 'Hind Siliguri', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100dvh;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button { font-family: inherit; cursor: pointer; }
+      button, input { min-height: 48px; }
+
+      .topbar {
+        position: sticky; top: 0; z-index: 20;
+        height: 56px;
+        background: rgba(9, 9, 16, 0.94);
+        border-bottom: 1px solid var(--line);
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 0 16px;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+      .ring-dot {
+        width: 26px; height: 26px; border-radius: 50%;
+        border: 4px solid var(--cyan);
+        box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
+        flex: none;
+      }
+      .live-badge {
+        font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+        color: var(--rose); border: 1px solid rgba(244, 63, 94, 0.5);
+        padding: 4px 9px; border-radius: 999px;
+        display: inline-flex; align-items: center; gap: 6px;
+      }
+      .live-badge::before {
+        content: ''; width: 7px; height: 7px; border-radius: 50%;
+        background: var(--rose); animation: blink 1.6s infinite;
+      }
+      @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+      .wrap { max-width: 480px; margin: 0 auto; padding: 18px 16px 40px; }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 20px;
+        margin-bottom: 14px;
+      }
+      h1 { font-size: 22px; margin: 0 0 6px; line-height: 1.35; }
+      h2 { font-size: 17px; margin: 0 0 6px; }
+      .muted { color: var(--muted); font-size: 14px; line-height: 1.6; }
+      .btn {
+        border: none; border-radius: 12px;
+        padding: 12px 18px; font-size: 16px; font-weight: 600;
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        width: 100%;
+      }
+      .btn-cyan { background: var(--cyan); color: var(--cyan-dark); }
+      .btn-cyan:active { background: #0eb6d4; }
+      .btn-ghost { background: rgba(255, 255, 255, 0.07); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.12); }
+      .btn-rose { background: var(--rose); color: #fff; }
+      .btn[disabled] { opacity: 0.55; cursor: default; }
+      .divider {
+        display: flex; align-items: center; gap: 12px;
+        color: var(--muted); font-size: 13px; margin: 4px 0 14px;
+      }
+      .divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+
+      .code-input {
+        width: 100%;
+        background: var(--card-2); color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 12px;
+        font-size: 30px; font-weight: 700;
+        text-align: center; letter-spacing: 0.45em; padding-left: 0.45em;
+        padding-top: 10px; padding-bottom: 10px;
+        margin-bottom: 12px;
+        font-family: ui-monospace, 'Hind Siliguri', monospace;
+      }
+      .code-input:focus { outline: 2px solid var(--cyan); outline-offset: 1px; }
+      .code-input::placeholder { color: #475569; letter-spacing: 0.45em; }
+
+      .steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+      .steps li {
+        display: flex; gap: 12px; align-items: flex-start;
+        padding: 8px 0; font-size: 15px; line-height: 1.55;
+      }
+      .steps li + li { border-top: 1px solid var(--line); }
+      .step-num {
+        counter-increment: step;
+        flex: none; width: 28px; height: 28px; border-radius: 50%;
+        border: 2px solid var(--cyan); color: var(--cyan);
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 700; font-size: 14px; margin-top: 1px;
+      }
+      .step-num::before { content: counter(step); }
+
+      .error-box {
+        display: none;
+        background: rgba(244, 63, 94, 0.12);
+        border: 1px solid rgba(244, 63, 94, 0.45);
+        color: #fecdd3; border-radius: 12px;
+        padding: 12px 14px; font-size: 14px; line-height: 1.6;
+        margin-bottom: 14px;
+      }
+      .error-box.show { display: block; }
+
+      /* ---------- Room view ---------- */
+      .status-pill {
+        display: inline-flex; align-items: center; gap: 8px;
+        font-size: 14px; font-weight: 600;
+        border: 1px solid var(--line); border-radius: 999px;
+        padding: 7px 14px; background: var(--card-2);
+      }
+      .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); flex: none; }
+      .status-dot.on { background: var(--green); box-shadow: 0 0 10px rgba(52, 211, 153, 0.7); }
+      .status-dot.off { background: var(--rose); }
+
+      .stage { text-align: center; padding: 26px 20px 22px; }
+      .big-ring {
+        width: 148px; height: 148px; border-radius: 50%;
+        margin: 6px auto 16px;
+        border: 7px solid var(--cyan);
+        box-shadow: 0 0 26px rgba(34, 211, 238, 0.35), inset 0 0 22px rgba(34, 211, 238, 0.15);
+        background: radial-gradient(circle at 50% 38%, #1b2a3a, #0b0b13 72%);
+        display: flex; align-items: center; justify-content: center;
+        transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+      }
+      .big-ring svg { width: 58px; height: 58px; }
+      .big-ring.waiting { animation: breathe 2.2s ease-in-out infinite; }
+      @keyframes breathe {
+        0%, 100% { box-shadow: 0 0 18px rgba(34, 211, 238, 0.25), inset 0 0 18px rgba(34, 211, 238, 0.1); }
+        50% { box-shadow: 0 0 40px rgba(34, 211, 238, 0.55), inset 0 0 26px rgba(34, 211, 238, 0.22); }
+      }
+      .timer {
+        font-family: ui-monospace, monospace;
+        font-size: 30px; font-weight: 700; letter-spacing: 0.06em; margin: 2px 0 4px;
+      }
+      .mic-meter {
+        height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08);
+        overflow: hidden; max-width: 220px; margin: 12px auto 0;
+      }
+      .mic-meter > div { height: 100%; width: 0%; background: var(--cyan); border-radius: 999px; transition: width 0.1s linear; }
+
+      .room-code {
+        font-family: ui-monospace, monospace;
+        font-size: 44px; font-weight: 700; letter-spacing: 0.3em; padding-left: 0.3em;
+        color: var(--cyan); line-height: 1.2; margin: 6px 0 2px;
+      }
+      .controls {
+        display: flex; justify-content: center; gap: 22px; padding: 8px 0 4px;
+      }
+      .ctrl { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+      .ctrl-btn {
+        width: 64px; height: 64px; border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.07); color: #e2e8f0;
+        display: flex; align-items: center; justify-content: center;
+        padding: 0;
+      }
+      .ctrl-btn svg { width: 27px; height: 27px; }
+      .ctrl-btn.active { background: var(--cyan); color: var(--cyan-dark); border-color: var(--cyan); }
+      .ctrl-btn.danger { background: var(--rose); border-color: var(--rose); color: #fff; width: 72px; height: 72px; }
+      .ctrl-btn.danger svg { width: 30px; height: 30px; }
+      .ctrl span { font-size: 12.5px; color: var(--muted); }
+      .room-note { text-align: center; min-height: 24px; margin-top: 10px; }
+      [hidden] { display: none !important; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .big-ring.waiting, .live-badge::before { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="ring-dot"></div>
+        <span>Ring Light Pro</span>
+      </div>
+      <span class="live-badge">LIVE</span>
+    </header>
+
+    <main class="wrap">
+      <!-- ======= HOME VIEW ======= -->
+      <div id="homeView">
+        <div class="error-box" id="homeError"></div>
+
+        <div class="card">
+          <h1>লাইভ অডিও রুম</h1>
+          <p class="muted" style="margin: 0 0 16px;">দুজন মিলে সরাসরি কথা বলুন — শুধু অডিও। একজন রুম বানিয়ে কোড নেবেন, অন্যজন সেই কোড দিয়ে ঢুকলেই কথা শুরু হয়ে যাবে।</p>
+          <button class="btn btn-cyan" id="createBtn" type="button">নতুন রুম বানান</button>
+          <p class="muted" style="margin: 10px 0 0; text-align: center;">রুম বানালে একটা ৬ সংখ্যার কোড পাবেন</p>
+        </div>
+
+        <div class="divider">অথবা</div>
+
+        <div class="card">
+          <h2>বন্ধুর রুমে ঢুকুন</h2>
+          <p class="muted" style="margin: 0 0 14px;">বন্ধুর কাছ থেকে পাওয়া ৬ সংখ্যার কোডটা এখানে বসান।</p>
+          <input class="code-input" id="joinCode" type="text" inputmode="numeric" autocomplete="off"
+                 maxlength="6" placeholder="------" aria-label="৬ সংখ্যার রুম কোড" />
+          <button class="btn btn-ghost" id="joinBtn" type="button">কোড দিয়ে রুমে ঢুকুন</button>
+        </div>
+
+        <div class="card">
+          <h2 style="margin-bottom: 10px;">কীভাবে কাজ করে</h2>
+          <ol class="steps">
+            <li><span class="step-num"></span><span>একজন <b>“নতুন রুম বানান”</b> চাপ দিয়ে ৬ সংখ্যার কোডটা নিন।</span></li>
+            <li><span class="step-num"></span><span>কোডটা বন্ধুকে দিন — ফোনে বলে বা মেসেজে পাঠিয়ে।</span></li>
+            <li><span class="step-num"></span><span>বন্ধু এই পেজটা খুলে কোড বসিয়ে <b>“রুমে ঢুকুন”</b> চাপলেই দুজনের কথা শুরু।</span></li>
+          </ol>
+          <p class="muted" style="margin: 12px 0 0;">দুজনের ফোনেই ইন্টারনেট থাকতে হবে। মাইকের অনুমতি চাইলে <b>Allow</b> চাপুন — অনুমতি ছাড়া কথা যাবে না।</p>
+        </div>
+      </div>
+
+      <!-- ======= ROOM VIEW ======= -->
+      <div id="roomView" hidden>
+        <div style="text-align: center; margin-bottom: 14px;">
+          <span class="status-pill"><span class="status-dot" id="statusDot"></span><span id="statusText">রুম তৈরি হচ্ছে…</span></span>
+        </div>
+
+        <div class="card stage">
+          <div class="big-ring waiting" id="bigRing" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="22"/>
+            </svg>
+          </div>
+
+          <div id="hostCodeBlock">
+            <div class="muted">আপনার রুম কোড — বন্ধুকে দিন</div>
+            <div class="room-code" id="roomCodeText">------</div>
+            <button class="btn btn-ghost" id="copyBtn" type="button" style="width: auto; padding: 10px 22px; font-size: 15px;">কোড কপি করুন</button>
+          </div>
+
+          <div id="callInfo" hidden>
+            <div class="timer" id="callTimer">00:00</div>
+            <div class="muted" id="peerLabel">বন্ধুর সঙ্গে কথা চলছে</div>
+            <div class="mic-meter" title="আপনার মাইকের শব্দ"><div id="micLevel"></div></div>
+            <div class="muted" style="font-size: 12px; margin-top: 6px;">নীল দাগ নড়লে আপনার কথা যাচ্ছে</div>
+          </div>
+
+          <p class="muted room-note" id="roomNote"></p>
+        </div>
+
+        <div class="card" id="controlsCard">
+          <div class="controls">
+            <div class="ctrl">
+              <button class="ctrl-btn" id="muteBtn" type="button" aria-label="মাইক বন্ধ বা চালু করুন">
+                <svg id="micOnIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+                <svg id="micOffIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden>
+                  <line x1="2" y1="2" x2="22" y2="22"/>
+                  <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/>
+                  <path d="M5 10v2a7 7 0 0 0 12 5"/>
+                  <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/>
+                  <path d="M9 9v3a3 3 0 0 0 5.12 2.12"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+              </button>
+              <span id="muteLabel">মাইক চালু</span>
+            </div>
+            <div class="ctrl">
+              <button class="ctrl-btn" id="speakerBtn" type="button" aria-label="স্পিকার চালু বা বন্ধ করুন">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 5 6 9H2v6h4l5 4V5Z"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+              </button>
+              <span>স্পিকার</span>
+            </div>
+            <div class="ctrl">
+              <button class="ctrl-btn danger" id="endBtn" type="button" aria-label="কল শেষ করুন">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 9c-1.6 0-3.22.25-4.75.72v3.1c0 .39-.23.74-.56.9-.98.49-1.96.73-2.94.73a2 2 0 0 1-2-2v-1.46c0-.73.42-1.38 1.06-1.71C4.66 8.53 8.17 7 12 7s7.34 1.53 10.19 3.28c.64.33 1.06.98 1.06 1.71V13.5a2 2 0 0 1-2 2c-.98 0-1.96-.24-2.94-.73a1.07 1.07 0 0 1-.56-.9v-3.1C15.22 9.25 13.6 9 12 9Z" transform="rotate(135 12 12)"/>
+                </svg>
+              </button>
+              <span>কল শেষ</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="endedCard" hidden style="text-align: center;">
+          <h2 style="margin-bottom: 6px;">কল শেষ হয়েছে</h2>
+          <p class="muted" style="margin: 0 0 16px;" id="endedText">আবার কথা বলতে চাইলে নতুন রুম বানান বা কোড দিয়ে ঢুকুন।</p>
+          <button class="btn btn-cyan" id="backHomeBtn" type="button">শুরুর পেজে ফিরুন</button>
+        </div>
+      </div>
+
+      <audio id="remoteAudio" autoplay playsinline></audio>
+    </main>
+
+    <script>
+      var PREFIX = 'rlpro-audio-';
+      var ICE = { config: { iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' }
+      ] } };
+
+      var peer = null, conn = null;
+      var localStream = null, remoteStream = null;
+      var isHost = false, roomCode = '';
+      var muted = false, speakerOn = false, connected = false, ended = false;
+      var timerId = null, callSeconds = 0, joinTimeoutId = null;
+      var audioCtx = null, rafId = null;
+
+      function $(id) { return document.getElementById(id); }
+
+      function genCode() {
+        var c = '';
+        for (var i = 0; i < 6; i++) c += Math.floor(Math.random() * 10);
+        return c;
+      }
+
+      function showHomeError(msg) {
+        var box = $('homeError');
+        box.textContent = msg;
+        box.classList.add('show');
+      }
+      function clearHomeError() { $('homeError').classList.remove('show'); }
+
+      function setStatus(text, mode) {
+        $('statusText').textContent = text;
+        var dot = $('statusDot');
+        dot.className = 'status-dot' + (mode === 'on' ? ' on' : mode === 'off' ? ' off' : '');
+      }
+      function setNote(msg) { $('roomNote').textContent = msg || ''; }
+
+      function serviceReady() {
+        if (typeof Peer === 'undefined') {
+          showHomeError('লাইভ সার্ভিস লোড হয়নি। ইন্টারনেট সংযোগ চেক করে পেজটা আবার খুলুন।');
+          return false;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showHomeError('এই ব্রাউজারে মাইক ব্যবহার করা যাচ্ছে না। Chrome ব্রাউজারে পেজটা খুলে চেষ্টা করুন।');
+          return false;
+        }
+        return true;
+      }
+
+      function getMic() {
+        return navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false
+        });
+      }
+      function micErrorText(e) {
+        if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
+          return 'মাইকের অনুমতি পাওয়া যায়নি। ব্রাউজারে মাইকের অনুমতি (Allow) দিয়ে আবার চেষ্টা করুন — অনুমতি ছাড়া কথা বলা যাবে না।';
+        }
+        if (e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')) {
+          return 'এই ফোনে মাইক পাওয়া যায়নি। অন্য ফোন বা হেডসেট দিয়ে চেষ্টা করুন।';
+        }
+        return 'মাইক চালু করা যায়নি। আবার চেষ্টা করুন।';
+      }
+
+      function showRoom() {
+        $('homeView').hidden = true;
+        $('roomView').hidden = false;
+        $('endedCard').hidden = true;
+        $('controlsCard').hidden = false;
+        ended = false;
+        window.scrollTo(0, 0);
+      }
+      function showHome() {
+        cleanupCall();
+        $('roomView').hidden = true;
+        $('homeView').hidden = false;
+        $('joinCode').value = '';
+        window.scrollTo(0, 0);
+      }
+
+      /* ---------- Create room (host) ---------- */
+      function createRoom() {
+        clearHomeError();
+        if (!serviceReady()) return;
+        var btn = $('createBtn');
+        btn.disabled = true; btn.textContent = 'মাইক চালু হচ্ছে…';
+        getMic().then(function (stream) {
+          btn.disabled = false; btn.textContent = 'নতুন রুম বানান';
+          localStream = stream;
+          isHost = true;
+          roomCode = genCode();
+          showRoom();
+          $('hostCodeBlock').hidden = false;
+          $('callInfo').hidden = true;
+          $('roomCodeText').textContent = roomCode;
+          setStatus('বন্ধুর জন্য অপেক্ষা করছি…', '');
+          setNote('বন্ধু কোড দিয়ে ঢুকলেই কথা শুরু হবে। এই পেজটা খোলা রাখুন।');
+          startHostPeer();
+        }).catch(function (e) {
+          btn.disabled = false; btn.textContent = 'নতুন রুম বানান';
+          showHomeError(micErrorText(e));
+        });
+      }
+
+      function startHostPeer() {
+        try { peer = new Peer(PREFIX + roomCode, ICE); }
+        catch (e) { setStatus('রুম তৈরি হয়নি', 'off'); setNote('আবার চেষ্টা করুন।'); return; }
+        peer.on('open', function () {
+          setStatus('বন্ধুর জন্য অপেক্ষা করছি…', '');
+        });
+        peer.on('call', function (call) {
+          if (conn) { try { call.close(); } catch (e) {} return; }
+          conn = call;
+          setStatus('বন্ধু যুক্ত হচ্ছেন…', '');
+          call.answer(localStream);
+          wireCall(call);
+        });
+        peer.on('error', function (err) {
+          if (err && err.type === 'unavailable-id') {
+            // কোডটা অন্য কারো রুমের সঙ্গে মিলে গেছে — নতুন কোড নিন
+            try { peer.destroy(); } catch (e) {}
+            roomCode = genCode();
+            $('roomCodeText').textContent = roomCode;
+            startHostPeer();
+            return;
+          }
+          if (!connected) {
+            setStatus('সংযোগে সমস্যা হয়েছে', 'off');
+            setNote('ইন্টারনেট সংযোগ চেক করে আবার চেষ্টা করুন।');
+          }
+        });
+        peer.on('disconnected', function () { try { peer.reconnect(); } catch (e) {} });
+      }
+
+      /* ---------- Join room (guest) ---------- */
+      function joinRoom() {
+        clearHomeError();
+        var code = $('joinCode').value.replace(/\D/g, '');
+        if (code.length !== 6) {
+          showHomeError('ঠিক ৬ সংখ্যার কোড বসান। বন্ধুর কাছ থেকে পাওয়া কোডটা আবার দেখে নিন।');
+          $('joinCode').focus();
+          return;
+        }
+        if (!serviceReady()) return;
+        var btn = $('joinBtn');
+        btn.disabled = true; btn.textContent = 'মাইক চালু হচ্ছে…';
+        getMic().then(function (stream) {
+          btn.disabled = false; btn.textContent = 'কোড দিয়ে রুমে ঢুকুন';
+          localStream = stream;
+          isHost = false;
+          roomCode = code;
+          showRoom();
+          $('hostCodeBlock').hidden = true;
+          $('callInfo').hidden = true;
+          setStatus('রুমে যুক্ত হচ্ছি…', '');
+          setNote('বন্ধুর রুম খুঁজছি — একটু অপেক্ষা করুন।');
+          startGuestPeer(code);
+        }).catch(function (e) {
+          btn.disabled = false; btn.textContent = 'কোড দিয়ে রুমে ঢুকুন';
+          showHomeError(micErrorText(e));
+        });
+      }
+
+      function startGuestPeer(code) {
+        try { peer = new Peer(ICE); }
+        catch (e) { setStatus('যুক্ত হওয়া যায়নি', 'off'); return; }
+        peer.on('open', function () {
+          var call = peer.call(PREFIX + code, localStream);
+          if (!call) { guestFail('এই কোডে কোনো রুম পাওয়া যায়নি।'); return; }
+          conn = call;
+          wireCall(call);
+          joinTimeoutId = setTimeout(function () {
+            if (!connected) setNote('এখনো সাড়া পাওয়া যাচ্ছে না। কোডটা ঠিক আছে তো? বন্ধু রুম খুলে রেখেছেন তো?');
+          }, 25000);
+        });
+        peer.on('error', function (err) {
+          if (err && err.type === 'peer-unavailable') {
+            guestFail('এই কোডে কোনো রুম পাওয়া যায়নি। কোডটা ঠিকমতো বসিয়েছেন তো? বন্ধুকে বলুন রুমটা খুলে রাখতে, তারপর আবার চেষ্টা করুন।');
+          } else if (!connected) {
+            setStatus('সংযোগে সমস্যা হয়েছে', 'off');
+            setNote('ইন্টারনেট সংযোগ চেক করে আবার চেষ্টা করুন।');
+          }
+        });
+        peer.on('disconnected', function () { try { peer.reconnect(); } catch (e) {} });
+      }
+
+      function guestFail(msg) {
+        if (connected || ended) return;
+        if (joinTimeoutId) clearTimeout(joinTimeoutId);
+        setStatus('রুম পাওয়া যায়নি', 'off');
+        setNote(msg);
+        $('controlsCard').hidden = true;
+        $('endedCard').hidden = false;
+        $('endedText').textContent = msg;
+        ended = true;
+        stopLocalStream();
+      }
+
+      /* ---------- Shared call wiring ---------- */
+      function wireCall(call) {
+        call.on('stream', function (rs) {
+          if (connected) return;
+          remoteStream = rs;
+          var audio = $('remoteAudio');
+          audio.srcObject = rs;
+          var p = audio.play();
+          if (p && p.catch) p.catch(function () {});
+          connected = true;
+          if (joinTimeoutId) clearTimeout(joinTimeoutId);
+          setStatus('কথা চলছে', 'on');
+          setNote('');
+          $('hostCodeBlock').hidden = true;
+          $('callInfo').hidden = false;
+          $('bigRing').classList.remove('waiting');
+          startTimer();
+          startMeters();
+        });
+        call.on('close', function () { finishCall('বন্ধু কল কেটে দিয়েছেন।'); });
+        call.on('error', function () { if (!connected) setNote('সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।'); });
+        if (call.peerConnection) {
+          call.peerConnection.oniceconnectionstatechange = function () {
+            var st = call.peerConnection.iceConnectionState;
+            if ((st === 'disconnected' || st === 'failed' || st === 'closed') && connected) {
+              finishCall('সংযোগ ছিন্ন হয়ে গেছে।');
+            }
+          };
+        }
+      }
+
+      function startTimer() {
+        callSeconds = 0;
+        $('callTimer').textContent = '00:00';
+        if (timerId) clearInterval(timerId);
+        timerId = setInterval(function () {
+          callSeconds++;
+          var m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+          var s = String(callSeconds % 60).padStart(2, '0');
+          $('callTimer').textContent = m + ':' + s;
+        }, 1000);
+      }
+
+      /* Speaking glow on the ring (remote) + own mic level bar (local) */
+      function startMeters() {
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          var remoteSrc = audioCtx.createMediaStreamSource(remoteStream);
+          var remoteAn = audioCtx.createAnalyser();
+          remoteAn.fftSize = 256;
+          remoteSrc.connect(remoteAn);
+          var localAn = null;
+          if (localStream) {
+            var localSrc = audioCtx.createMediaStreamSource(localStream);
+            localAn = audioCtx.createAnalyser();
+            localAn.fftSize = 256;
+            localSrc.connect(localAn);
+          }
+          var data = new Uint8Array(remoteAn.frequencyBinCount);
+          var ring = $('bigRing');
+          var levelEl = $('micLevel');
+          function levelOf(an) {
+            an.getByteFrequencyData(data);
+            var sum = 0;
+            for (var i = 0; i < data.length; i++) sum += data[i];
+            return sum / data.length / 255; // 0..1
+          }
+          function tick() {
+            if (!connected) return;
+            var rl = levelOf(remoteAn);
+            var scale = 1 + Math.min(rl * 0.55, 0.16);
+            ring.style.transform = 'scale(' + scale.toFixed(3) + ')';
+            var glow = 26 + Math.round(rl * 90);
+            ring.style.boxShadow = '0 0 ' + glow + 'px rgba(34, 211, 238, ' + (0.35 + rl * 0.5).toFixed(2) + '), inset 0 0 22px rgba(34, 211, 238, 0.15)';
+            if (localAn && !muted) {
+              levelEl.style.width = Math.round(Math.min(levelOf(localAn) * 160, 100)) + '%';
+            } else {
+              levelEl.style.width = '0%';
+            }
+            rafId = requestAnimationFrame(tick);
+          }
+          tick();
+        } catch (e) { /* মিটার না চললেও কল চলবে */ }
+      }
+
+      function stopLocalStream() {
+        if (localStream) {
+          localStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+          localStream = null;
+        }
+      }
+
+      function cleanupCall() {
+        if (timerId) { clearInterval(timerId); timerId = null; }
+        if (joinTimeoutId) { clearTimeout(joinTimeoutId); joinTimeoutId = null; }
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+        if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+        if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+        stopLocalStream();
+        var audio = $('remoteAudio');
+        audio.srcObject = null;
+        remoteStream = null;
+        connected = false;
+        muted = false; speakerOn = false;
+        $('muteBtn').classList.remove('active');
+        $('speakerBtn').classList.remove('active');
+        $('micOnIcon').hidden = false;
+        $('micOffIcon').hidden = true;
+        $('muteLabel').textContent = 'মাইক চালু';
+        $('bigRing').style.transform = '';
+        $('bigRing').style.boxShadow = '';
+        $('bigRing').classList.add('waiting');
+      }
+
+      function finishCall(msg) {
+        if (ended) return;
+        ended = true;
+        var wasConnected = connected;
+        cleanupCall();
+        setStatus('কল শেষ হয়েছে', 'off');
+        setNote('');
+        $('callInfo').hidden = true;
+        $('hostCodeBlock').hidden = true;
+        $('controlsCard').hidden = true;
+        $('endedCard').hidden = false;
+        $('endedText').textContent = wasConnected
+          ? msg + ' আবার কথা বলতে চাইলে নতুন রুম বানান বা কোড দিয়ে ঢুকুন।'
+          : msg;
+      }
+
+      /* ---------- Controls ---------- */
+      $('muteBtn').addEventListener('click', function () {
+        if (!localStream) return;
+        muted = !muted;
+        localStream.getAudioTracks().forEach(function (t) { t.enabled = !muted; });
+        $('muteBtn').classList.toggle('active', muted);
+        $('micOnIcon').hidden = muted;
+        $('micOffIcon').hidden = !muted;
+        $('muteLabel').textContent = muted ? 'মাইক বন্ধ' : 'মাইক চালু';
+        setNote(muted ? 'আপনার মাইক বন্ধ আছে — বন্ধু এখন আপনাকে শুনতে পাবেন না।' : '');
+      });
+
+      $('speakerBtn').addEventListener('click', function () {
+        var audio = $('remoteAudio');
+        if (typeof audio.setSinkId !== 'function') {
+          setNote('এই ফোনে অ্যাপ থেকে স্পিকার বদলানো যায় না। ফোনের ভলিউম বোতাম দিয়ে শব্দ বাড়ান।');
+          return;
+        }
+        if (!speakerOn) {
+          navigator.mediaDevices.enumerateDevices().then(function (devs) {
+            var sp = null;
+            for (var i = 0; i < devs.length; i++) {
+              if (devs[i].kind === 'audiooutput' && /speaker/i.test(devs[i].label)) { sp = devs[i]; break; }
+            }
+            if (!sp) { setNote('আলাদা স্পিকার পাওয়া যায়নি — শব্দ ফোনের ডিফল্ট আউটপুটেই যাচ্ছে।'); return; }
+            return audio.setSinkId(sp.deviceId).then(function () {
+              speakerOn = true;
+              $('speakerBtn').classList.add('active');
+              setNote('শব্দ এখন ফোনের স্পিকারে যাচ্ছে।');
+            });
+          }).catch(function () { setNote('স্পিকার বদলানো যায়নি।'); });
+        } else {
+          audio.setSinkId('default').then(function () {
+            speakerOn = false;
+            $('speakerBtn').classList.remove('active');
+            setNote('');
+          }).catch(function () { setNote('স্পিকার বদলানো যায়নি।'); });
+        }
+      });
+
+      $('endBtn').addEventListener('click', function () {
+        finishCall('আপনি কল শেষ করেছেন।');
+      });
+
+      $('copyBtn').addEventListener('click', function () {
+        var btn = this;
+        function done() {
+          btn.textContent = 'কপি হয়েছে ✓';
+          setTimeout(function () { btn.textContent = 'কোড কপি করুন'; }, 2000);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(roomCode).then(done).catch(function () {
+            setNote('কপি হয়নি — কোডটা দেখে বন্ধুকে বলে দিন: ' + roomCode);
+          });
+        } else {
+          setNote('কোডটা দেখে বন্ধুকে বলে দিন: ' + roomCode);
+        }
+      });
+
+      $('createBtn').addEventListener('click', createRoom);
+      $('joinBtn').addEventListener('click', joinRoom);
+      $('backHomeBtn').addEventListener('click', showHome);
+      $('joinCode').addEventListener('input', function () {
+        this.value = this.value.replace(/\D/g, '').slice(0, 6);
+      });
+      $('joinCode').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') joinRoom();
+      });
+      window.addEventListener('beforeunload', function () { cleanupCall(); });
+    </script>
+  </body>
+</html>
