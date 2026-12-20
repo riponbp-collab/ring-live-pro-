@@ -374,11 +374,15 @@
       }
 
       function getMic() {
-        return navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-          video: false
-        });
-      }
+  return navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    video: {
+      facingMode: 'user',
+      width: { ideal: 640 },
+      height: { ideal: 480 }
+    }
+  });
+}
       function micErrorText(e) {
         if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
           return 'মাইকের অনুমতি পাওয়া যায়নি। ব্রাউজারে মাইকের অনুমতি (Allow) দিয়ে আবার চেষ্টা করুন — অনুমতি ছাড়া কথা বলা যাবে না।';
